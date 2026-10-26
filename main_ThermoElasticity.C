@@ -107,7 +107,7 @@ int main (int argc, char** argv)
   SIMargsBase args("thermoelasticity");
 
   // Lambda function for parsing the options not stored in SIMargsBase.
-  auto external_args = [argc,argv,&tIt](int& i) -> bool
+  auto external_args = [argv,&tIt](int& i) -> bool
   {
     if (!strncmp(argv[i],"-2Dpstra",8))
       Elastic::planeStrain = true;
