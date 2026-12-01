@@ -118,29 +118,22 @@ bool HeatEquation::WeakDirichlet::evalBou (LocalIntegral& elmInt,
                                            const Vec3& X,
                                            const Vec3& normal) const
 {
-  if (!flux) {
-    std::cerr <<" *** HeatEquation::evalBou: No flux function."<< std::endl;
-    return false;
-  }
-
   Matrix& A = static_cast<ElmMats&>(elmInt).A.front();
-  Vector& b = static_cast<ElmMats&>(elmInt).b.front();
 
-  // Evaluate the Neumann value
-  double q = (*flux)(X);
-  double val = fe.N.dot(elmInt.vec.front());
-  double kappa = mat ? mat->getThermalConductivity(val) : 1.0;
+  const double val = fe.N.dot(elmInt.vec.front());
+  const double kappa = mat ? mat->getThermalConductivity(val) : 1.0;
 
   WeakOps::Mass(A,fe,-envCond);
-  WeakOps::Source(b,fe,q);
 
-  for (size_t i = 1; i <= fe.N.size(); i++) {
-    for (size_t j = 1; j <= fe.N.size(); j++) {
-      double dT = normal * Vec3(fe.dNdX.getRow(j));
-      A(i,j) += (kappa*dT+envT*envCond)*fe.N(i)*fe.detJxW;
+  for (size_t i = 1; i <= fe.N.size(); i++)
+    for (size_t j = 1; j <= fe.N.size(); j++)
+    {
+      const double dT = fe.dNdX.getRow(j).dot(normal.ptr(),nsd);
+      A(i,j) += (kappa*dT + envT*envCond)*fe.N(i)*fe.detJxW;
     }
-    b(i) += q*fe.N(i)*fe.detJxW;
-  }
+
+  if (flux)
+    WeakOps::Source(static_cast<ElmMats&>(elmInt).b.front(),fe,(*flux)(X));
 
   return true;
 }
