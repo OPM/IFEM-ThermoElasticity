@@ -67,8 +67,8 @@ template<class Dim, class Integrand>
 bool SIMHeatEquation<Dim,Integrand>::parse (const tinyxml2::XMLElement* elem)
 {
   if (!strcasecmp(elem->Value(),"thermoelasticity")) {
-    const tinyxml2::XMLElement* child = elem->FirstChildElement();
-    for (; child; child = child->NextSiblingElement())
+    for (const tinyxml2::XMLElement* child = elem->FirstChildElement();
+         child; child = child->NextSiblingElement())
       if (!strcasecmp(child->Value(),"isotropic")) {
         int code = this->parseMaterialSet(child,mVec.size());
         IFEM::cout <<"\tMaterial code "<< code <<":";
@@ -90,8 +90,7 @@ bool SIMHeatEquation<Dim,Integrand>::parse (const tinyxml2::XMLElement* elem)
         Dim::mySol = new AnaSol(child);
 
       // Define the analytical boundary traction field
-      int code = 0;
-      if (utl::getAttribute(child,"code",code))
+      if (int code = 0; utl::getAttribute(child,"code",code))
         if (code > 0 && Dim::mySol->getScalarSecSol())
         {
           this->setPropertyType(code,Property::NEUMANN);
@@ -324,9 +323,7 @@ registerFields (DataExporter& exporter, const std::string& prefix)
 template<class Dim, class Integrand>
 void SIMHeatEquation<Dim,Integrand>::setContext (int ctx)
 {
-  std::stringstream str;
-  str << "heatequation-" << ctx;
-  inputContext = str.str();
+  inputContext = "heatequation-" + std::to_string(ctx);
 }
 
 
@@ -367,12 +364,12 @@ bool SIMHeatEquation<Dim,Integrand>::deSerialize (const SerializeMap& data)
 template<class Dim, class Integrand>
 bool SIMHeatEquation<Dim,Integrand>::preprocessA ()
 {
-  Dim::myInts.insert(std::make_pair(0,Dim::myProblem));
+  Dim::myInts.emplace(0,Dim::myProblem);
 
   for (Property& p : Dim::myProps)
     if (p.pcode == Property::ROBIN) {
       if (Dim::myInts.find(p.pindx) == Dim::myInts.end())
-        Dim::myInts.insert(std::make_pair(p.pindx,&wdc));
+        Dim::myInts.emplace(p.pindx,&wdc);
     } else if (p.pcode == Property::DIRICHLET_ANASOL) {
       if (!Dim::mySol->getScalarSol())
         p.pcode = Property::UNDEFINED;
@@ -409,7 +406,8 @@ template<class Dim, class Integrand>
 bool SIMHeatEquation<Dim,Integrand>::preprocessB ()
 {
   for (const Property& p : Dim::myProps)
-    if (std::find_if(fluxes.begin(),fluxes.end(),hasCode(p.pindx)) != fluxes.end())
+    if (std::find_if(fluxes.begin(),fluxes.end(),
+                     hasCode(p.pindx)) != fluxes.end())
       this->generateThreadGroups(p,SIMadmin::msgLevel < 2);
 
   return true;
@@ -432,12 +430,11 @@ template<class Dim, class Integrand>
 bool SIMHeatEquation<Dim,Integrand>::initNeumann (size_t propInd)
 {
   typename Dim::SclFuncMap::const_iterator tit = Dim::myScalars.find(propInd);
-  if (tit == Dim::myScalars.end())
-    return false;
+  RealFunc* flux = tit == Dim::myScalars.end() ? nullptr : tit->second;
 
-  heq.setFlux(tit->second);
-  wdc.setFlux(tit->second);
-  return true;
+  heq.setFlux(flux);
+  wdc.setFlux(flux);
+  return flux != nullptr;
 }
 
 
